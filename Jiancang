@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>剪藏</title>
+<style>
+  :root{
+    --bg:#F6F3ED;
+    --surface:#FFFFFF;
+    --ink:#2C2A26;
+    --ink-soft:#8B8478;
+    --accent:#3F5765;
+    --accent-soft:#DCE3E5;
+    --danger:#A23B2E;
+    --dot-empty:#E3DED4;
+    --radius:14px;
+    --shadow:0 2px 10px rgba(44,42,38,0.08), 0 1px 2px rgba(44,42,38,0.06);
+    --font-display:"Songti SC","STSong","Noto Serif SC",serif;
+    --font-body:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif;
+    --font-mono:ui-monospace,"SF Mono","Menlo",monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:var(--font-body);
+    min-height:100vh;
+    padding-top:env(safe-area-inset-top);
+    padding-bottom:env(safe-area-inset-bottom);
+    -webkit-tap-highlight-color:transparent;
+  }
+  #app{max-width:480px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column;}
+  .hidden{display:none !important;}
+
+  .warning-banner{
+    background:#FBEFE8;border-bottom:1px solid #E8C9B2;
+    color:var(--danger);
+    font-size:12.5px;line-height:1.6;
+    padding:10px 16px;
+  }
+
+  .header{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:18px 18px 10px 18px;
+  }
+  .header h1{
+    font-family:var(--font-display);
+    font-size:24px;
+    font-weight:600;
+    margin:0;
+    letter-spacing:0.5px;
+  }
+  .btn-icon{
+    width:38px;height:38px;border-radius:50%;
+    border:none;background:var(--surface);box-shadow:var(--shadow);
+    font-size:18px;color:var(--ink);
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer;
+    transition:transform .12s ease;
+    flex-shrink:0;
+  }
+  .btn-icon:active{transform:scale(0.92);}
+  .btn-icon.danger{color:var(--danger);}
+
+  #view-home{padding:6px 16px 40px 16px;}
+
+  .empty-state{
+    margin-top:60px;
+    text-align:center;
+    color:var(--ink-soft);
+    font-size:14px;
+    line-height:1.8;
+  }
+  .empty-state .big{
+    font-family:var(--font-display);
+    font-size:18px;
+    color:var(--ink);
+    display:block;
+    margin-bottom:6px;
+  }
+
+  .folder-card{
+    position:relative;
+    margin-top:22px;
+    cursor:pointer;
+  }
+  .folder-card .tab{
+    position:absolute;
+    top:-11px;left:16px;
+    background:var(--surface);
+    padding:3px 10px;
+    border-radius:6px 6px 0 0;
+    font-family:var(--font-mono);
+    font-size:11px;
+    color:var(--ink-soft);
+    letter-spacing:0.3px;
+  }
+  .folder-card .card-body{
+    background:var(--surface);
+    border-radius:var(--radius);
+    box-shadow:var(--shadow);
+    padding:18px 16px 14px 16px;
+    display:flex;align-items:center;justify-content:space-between;
+    transition:transform .12s ease;
+  }
+  .folder-card:active .card-body{transform:scale(0.98);}
+  .folder-card .name{
+    font-family:var(--font-display);
+    font-size:17px;
+    font-weight:600;
+    color:var(--ink);
+  }
+  .count-row{margin-top:7px;}
+  .count-text{
+    font-family:var(--font-mono);
+    font-size:12px;
+    color:var(--ink-soft);
+  }
+  .chev{color:var(--ink-soft);font-size:18px;margin-left:8px;}
+
+  /* folder detail view */
+  #view-folder{flex:1;display:flex;flex-direction:column;}
+  .folder-header{padding:14px 14px 8px 14px;align-items:flex-start;}
+  .folder-title-wrap{flex:1;margin:0 10px;min-width:0;}
+  .folder-name-input{
+    font-family:var(--font-display);
+    font-size:19px;
+    font-weight:600;
+    color:var(--ink);
+    border:none;background:transparent;
+    width:100%;
+    padding:2px 0;
+    border-bottom:1px solid transparent;
+  }
+  .folder-name-input:focus{outline:none;border-bottom:1px solid var(--accent-soft);}
+  .folder-meta{
+    font-family:var(--font-mono);
+    font-size:12px;
+    color:var(--ink-soft);
+    margin-top:3px;
+  }
+
+  .photo-grid{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:8px;
+    padding:14px 16px 40px 16px;
+  }
+  .slot{
+    aspect-ratio:1/1;
+    border-radius:10px;
+    overflow:hidden;
+    position:relative;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .slot.filled{
+    background:var(--surface);
+    box-shadow:var(--shadow);
+    cursor:pointer;
+  }
+  .slot.filled img{width:100%;height:100%;object-fit:cover;display:block;}
+  .slot.add-tile{
+    border:1.5px dashed var(--dot-empty);
+    color:var(--ink-soft);
+    cursor:pointer;
+    background:rgba(255,255,255,0.4);
+  }
+  .slot.add-tile .plus{font-size:24px;font-weight:300;}
+  .slot.add-tile:active{background:var(--accent-soft);}
+  .loading,.hint-text{
+    grid-column:1/-1;
+    text-align:center;
+    color:var(--ink-soft);
+    font-size:13px;
+    padding:30px 0;
+  }
+
+  /* modals */
+  .modal{
+    position:fixed;inset:0;
+    background:rgba(44,42,38,0.45);
+    display:flex;align-items:flex-end;justify-content:center;
+    z-index:50;
+  }
+  .modal.center{align-items:center;}
+  .modal-sheet{
+    background:var(--surface);
+    width:100%;max-width:480px;
+    border-radius:18px 18px 0 0;
+    padding:20px 20px calc(20px + env(safe-area-inset-bottom)) 20px;
+  }
+  .modal.center .modal-sheet{
+    border-radius:16px;
+    width:85%;
+    padding:22px;
+  }
+  .modal-sheet h2{
+    font-family:var(--font-display);
+    font-size:18px;
+    margin:0 0 14px 0;
+  }
+  .modal-sheet input[type=text]{
+    width:100%;
+    font-family:var(--font-body);
+    font-size:15px;
+    padding:11px 12px;
+    border-radius:10px;
+    border:1px solid var(--dot-empty);
+    background:var(--bg);
+    color:var(--ink);
+  }
+  .modal-sheet input[type=text]:focus{outline:none;border-color:var(--accent);}
+  .modal-actions{display:flex;gap:10px;margin-top:18px;}
+  .modal-actions button{
+    flex:1;
+    padding:11px 0;
+    border-radius:10px;
+    border:none;
+    font-size:14px;
+    font-weight:600;
+    cursor:pointer;
+    font-family:var(--font-body);
+  }
+  .btn-secondary{background:var(--bg);color:var(--ink-soft);}
+  .btn-primary{background:var(--accent);color:#fff;}
+  .btn-primary.danger-fill{background:var(--danger);}
+  .modal-sheet p{font-size:14px;color:var(--ink-soft);line-height:1.6;margin:0;}
+
+  /* lightbox */
+  #lightbox{background:rgba(20,18,16,0.92);flex-direction:column;}
+  #lightbox img{
+    max-width:92%;max-height:70vh;
+    border-radius:8px;
+    box-shadow:0 8px 30px rgba(0,0,0,0.4);
+  }
+  .lightbox-bar{
+    position:absolute;top:0;left:0;right:0;
+    display:flex;justify-content:space-between;align-items:center;
+    padding:calc(14px + env(safe-area-inset-top)) 14px 14px 14px;
+  }
+  .lightbox-bar .lb-index{color:rgba(255,255,255,0.7);font-size:13px;font-family:var(--font-mono);}
+  .lightbox-bar .lb-actions{display:flex;gap:10px;}
+  .lightbox-bar button{
+    width:38px;height:38px;border-radius:50%;
+    border:none;background:rgba(255,255,255,0.15);
+    color:#fff;font-size:16px;
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer;
+  }
+  .lb-nav{
+    position:absolute;top:50%;transform:translateY(-50%);
+    width:44px;height:44px;border-radius:50%;
+    border:none;background:rgba(255,255,255,0.12);
+    color:#fff;font-size:20px;
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer;
+  }
+  .lb-nav.prev{left:10px;}
+  .lb-nav.next{right:10px;}
+
+  .toast{
+    position:fixed;left:50%;bottom:calc(28px + env(safe-area-inset-bottom));
+    transform:translateX(-50%);
+    background:var(--ink);color:#fff;
+    padding:10px 18px;border-radius:20px;
+    font-size:13px;
+    z-index:100;
+    box-shadow:0 4px 14px rgba(0,0,0,0.25);
+    transition:opacity .25s ease;
+    max-width:85%;
+    text-align:center;
+  }
+  .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);}
+
+  @media (prefers-reduced-motion: reduce){
+    *{transition:none !important;}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div id="warning-banner" class="warning-banner hidden"></div>
+
+  <header class="header" id="home-header">
+    <h1>剪藏</h1>
+    <button class="btn-icon" id="btn-new-folder" aria-label="新建文件夹">＋</button>
+  </header>
+  <main id="view-home">
+    <div class="empty-state"><span class="big">加载中…</span></div>
+  </main>
+
+  <div id="view-folder" class="hidden">
+    <header class="header folder-header">
+      <button class="btn-icon" id="btn-back" aria-label="返回">←</button>
+      <div class="folder-title-wrap">
+        <input id="folder-name-input" class="folder-name-input" type="text" />
+        <div id="folder-meta" class="folder-meta"></div>
+      </div>
+      <button class="btn-icon danger" id="btn-delete-folder" aria-label="删除文件夹">🗑</button>
+    </header>
+    <div class="photo-grid" id="photo-grid"></div>
+  </div>
+
+</div>
+
+<!-- new folder modal -->
+<div id="modal-new" class="modal hidden">
+  <div class="modal-sheet">
+    <h2>新建文件夹</h2>
+    <input type="text" id="new-folder-input" placeholder="备注，例如：旅行回忆" maxlength="30" />
+    <div class="modal-actions">
+      <button class="btn-secondary" id="new-folder-cancel">取消</button>
+      <button class="btn-primary" id="new-folder-confirm">创建</button>
+    </div>
+  </div>
+</div>
+
+<!-- confirm delete folder modal -->
+<div id="modal-confirm" class="modal center hidden">
+  <div class="modal-sheet">
+    <h2>删除文件夹？</h2>
+    <p>文件夹内的照片将一并删除，无法恢复。</p>
+    <div class="modal-actions">
+      <button class="btn-secondary" id="confirm-cancel">取消</button>
+      <button class="btn-primary danger-fill" id="confirm-delete">删除</button>
+    </div>
+  </div>
+</div>
+
+<!-- lightbox -->
+<div id="lightbox" class="modal hidden">
+  <div class="lightbox-bar">
+    <span class="lb-index" id="lb-index"></span>
+    <div class="lb-actions">
+      <button id="lightbox-delete" aria-label="删除照片">🗑</button>
+      <button id="lightbox-close" aria-label="关闭">✕</button>
+    </div>
+  </div>
+  <button class="lb-nav prev" id="lb-prev" aria-label="上一张">‹</button>
+  <img id="lightbox-img" src="" alt="照片" />
+  <button class="lb-nav next" id="lb-next" aria-label="下一张">›</button>
+</div>
+
+<input type="file" id="file-input" accept="image/*" multiple class="visually-hidden" />
+
+<div id="toast" class="toast hidden"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  var DB_NAME = 'jiancang-db';
+  var DB_VERSION = 1;
+  var db = null;
+
+  var folders = [];          // [{id,name,date,count}]
+  var currentFolderId = null;
+  var currentPhotos = [];    // [{id,folderId,dataUrl,createdAt}]
+  var lightboxIndex = -1;
+
+  // ---------- elements ----------
+  var warningBanner = document.getElementById('warning-banner');
+  var viewHome = document.getElementById('view-home');
+  var viewFolder = document.getElementById('view-folder');
+  var homeHeader = document.getElementById('home-header');
+  var btnNewFolder = document.getElementById('btn-new-folder');
+  var btnBack = document.getElementById('btn-back');
+  var btnDeleteFolder = document.getElementById('btn-delete-folder');
+  var nameInput = document.getElementById('folder-name-input');
+  var metaEl = document.getElementById('folder-meta');
+  var gridEl = document.getElementById('photo-grid');
+  var fileInput = document.getElementById('file-input');
+
+  var modalNew = document.getElementById('modal-new');
+  var newFolderInput = document.getElementById('new-folder-input');
+  var newFolderCancel = document.getElementById('new-folder-cancel');
+  var newFolderConfirm = document.getElementById('new-folder-confirm');
+
+  var modalConfirm = document.getElementById('modal-confirm');
+  var confirmCancel = document.getElementById('confirm-cancel');
+  var confirmDelete = document.getElementById('confirm-delete');
+
+  var lightbox = document.getElementById('lightbox');
+  var lightboxImg = document.getElementById('lightbox-img');
+  var lightboxClose = document.getElementById('lightbox-close');
+  var lightboxDelete = document.getElementById('lightbox-delete');
+  var lbIndexEl = document.getElementById('lb-index');
+  var lbPrev = document.getElementById('lb-prev');
+  var lbNext = document.getElementById('lb-next');
+
+  var toastEl = document.getElementById('toast');
+  var toastTimer = null;
+
+  // ---------- helpers ----------
+  function esc(str){
+    var d = document.createElement('div');
+    d.textContent = str == null ? '' : String(str);
+    return d.innerHTML;
+  }
+  function showToast(msg){
+    toastEl.textContent = msg;
+    toastEl.classList.remove('hidden');
+    toastEl.style.opacity = '1';
+    if(toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){
+      toastEl.style.opacity = '0';
+      setTimeout(function(){ toastEl.classList.add('hidden'); }, 250);
+    }, 1800);
+  }
+  function showStorageWarning(msg){
+    warningBanner.textContent = '⚠️ ' + msg + '（如果是在 Claude 对话里预览，这是正常的——请把这个文件部署到网页上后再使用，数据才能保存）';
+    warningBanner.classList.remove('hidden');
+  }
+  function todayStr(){
+    var d = new Date();
+    var m = String(d.getMonth()+1).padStart(2,'0');
+    var day = String(d.getDate()).padStart(2,'0');
+    return d.getFullYear()+'-'+m+'-'+day;
+  }
+  function shortDate(dateStr){
+    var parts = (dateStr||'').split('-');
+    return parts.length===3 ? parts[1]+'-'+parts[2] : dateStr;
+  }
+
+  // ---------- IndexedDB layer ----------
+  function openDatabase(){
+    return new Promise(function(resolve, reject){
+      if(!window.indexedDB){ reject(new Error('当前环境不支持 IndexedDB')); return; }
+      var req;
+      try{
+        req = indexedDB.open(DB_NAME, DB_VERSION);
+      }catch(e){ reject(e); return; }
+      req.onupgradeneeded = function(e){
+        var d = e.target.result;
+        if(!d.objectStoreNames.contains('folders')){
+          d.createObjectStore('folders', { keyPath:'id' });
+        }
+        if(!d.objectStoreNames.contains('photos')){
+          var store = d.createObjectStore('photos', { keyPath:'id', autoIncrement:true });
+          store.createIndex('by_folder', 'folderId', { unique:false });
+        }
+      };
+      req.onsuccess = function(e){ resolve(e.target.result); };
+      req.onerror = function(e){ reject((e.target && e.target.error) || new Error('IndexedDB 打开失败')); };
+      req.onblocked = function(){ reject(new Error('IndexedDB 被阻塞')); };
+    });
+  }
+  function initDBWithTimeout(){
+    return Promise.race([
+      openDatabase(),
+      new Promise(function(_, reject){
+        setTimeout(function(){ reject(new Error('IndexedDB 初始化超时')); }, 3000);
+      })
+    ]);
+  }
+
+  function getAllFolders(){
+    return new Promise(function(resolve, reject){
+      var tx = db.transaction('folders','readonly');
+      var req = tx.objectStore('folders').getAll();
+      req.onsuccess = function(){ resolve(req.result || []); };
+      req.onerror = function(){ reject(req.error); };
+    });
+  }
+  function putFolder(folder){
+    return new Promise(function(resolve, reject){
+      var tx = db.transaction('folders','readwrite');
+      tx.objectStore('folders').put(folder);
+      tx.oncomplete = function(){ resolve(true); };
+      tx.onerror = function(){ reject(tx.error); };
+    });
+  }
+  function deleteFolderRecord(id){
+    return new Promise(function(resolve, reject){
+      var tx = db.transaction('folders','readwrite');
+      tx.objectStore('folders').delete(id);
+      tx.oncomplete = function(){ resolve(true); };
+      tx.onerror = function(){ reject(tx.error); };
+    });
+  }
+  function getPhotosByFolder(folderId){
+    return new Promise(function(resolve, reject){
+      var tx = db.transaction('photos','readonly');
+      var idx = tx.objectStore('photos').index('by_folder');
+      var req = idx.getAll(folderId);
+      req.onsuccess = function(){
+        var list = req.result || [];
+        list.sort(function(a,b){ return a.createdAt - b.createdAt; });
+        resolve(list);
+      };
+      req.onerror = function(){ reject(req.error); };
+    });
+  }
+  function addPhotoRecord(folderId, dataUrl){
+    return new Promise(function(resolve, reject){
+      var tx = db.transaction('photos','readwrite');
+      var req = tx.objectStore('photos').add({ folderId:folderId, dataUrl:dataUrl, createdAt:Date.now() });
+      req.onsuccess = function(){ resolve(req.result); };
+      req.onerror = function(){ reject(req.error); };
+    });
+  }
+  function deletePhotoRecord(photoId){
+    return new Promise(function(resolve, reject){
+      var tx = db.transaction('photos','readwrite');
+      tx.objectStore('photos').delete(photoId);
+      tx.oncomplete = function(){ resolve(true); };
+      tx.onerror = function(){ reject(tx.error); };
+    });
+  }
+  function deleteAllPhotosForFolder(folderId){
+    return new Promise(function(resolve, reject){
+      var tx = db.transaction('photos','readwrite');
+      var idx = tx.objectStore('photos').index('by_folder');
+      var req = idx.openCursor(IDBKeyRange.only(folderId));
+      req.onsuccess = function(e){
+        var cursor = e.target.result;
+        if(cursor){ cursor.delete(); cursor.continue(); }
+      };
+      tx.oncomplete = function(){ resolve(true); };
+      tx.onerror = function(){ reject(tx.error); };
+    });
+  }
+
+  // wrap a write op with one retry + visible error on failure
+  async function safeWrite(fn, errMsg){
+    try{
+      return await fn();
+    }catch(e1){
+      try{
+        return await fn();
+      }catch(e2){
+        showToast(errMsg || '保存失败，请重试');
+        showStorageWarning('保存数据时出错：' + (e2 && e2.message ? e2.message : e2));
+        throw e2;
+      }
+    }
+  }
+
+  // ---------- image compression ----------
+  function compressImage(file, maxDim, quality){
+    maxDim = maxDim || 900;
+    quality = quality || 0.6;
+    return new Promise(function(resolve, reject){
+      var reader = new FileReader();
+      reader.onerror = function(){ reject(new Error('read failed')); };
+      reader.onload = function(e){
+        var img = new Image();
+        img.onerror = function(){ reject(new Error('image load failed')); };
+        img.onload = function(){
+          var w = img.width, h = img.height;
+          if(w > h){
+            if(w > maxDim){ h = Math.round(h * maxDim / w); w = maxDim; }
+          } else {
+            if(h > maxDim){ w = Math.round(w * maxDim / h); h = maxDim; }
+          }
+          var canvas = document.createElement('canvas');
+          canvas.width = w; canvas.height = h;
+          var ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          try{
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          }catch(err){ reject(err); }
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  // ---------- rendering: home ----------
+  function renderHome(){
+    if(!folders.length){
+      viewHome.innerHTML = '<div class="empty-state">' +
+        '<span class="big">还没有相册</span>' +
+        '点击右上角 ＋ 创建第一个文件夹</div>';
+      return;
+    }
+    var html = '';
+    folders.forEach(function(f){
+      html += '<div class="folder-card" data-id="' + esc(f.id) + '">' +
+        '<div class="tab">' + esc(shortDate(f.date)) + '</div>' +
+        '<div class="card-body">' +
+          '<div>' +
+            '<div class="name">' + esc(f.name) + '</div>' +
+            '<div class="count-row"><span class="count-text">共 ' + f.count + ' 张</span></div>' +
+          '</div>' +
+          '<div class="chev">›</div>' +
+        '</div>' +
+      '</div>';
+    });
+    viewHome.innerHTML = html;
+    var cards = viewHome.querySelectorAll('.folder-card');
+    cards.forEach(function(card){
+      card.addEventListener('click', function(){
+        openFolder(card.getAttribute('data-id'));
+      });
+    });
+  }
+
+  // ---------- rendering: folder detail ----------
+  function switchToHome(){
+    currentFolderId = null;
+    viewFolder.classList.add('hidden');
+    homeHeader.classList.remove('hidden');
+    viewHome.classList.remove('hidden');
+  }
+  function switchToFolder(){
+    homeHeader.classList.add('hidden');
+    viewHome.classList.add('hidden');
+    viewFolder.classList.remove('hidden');
+  }
+  function findFolder(id){
+    for(var i=0;i<folders.length;i++){ if(folders[i].id===id) return folders[i]; }
+    return null;
+  }
+  function updateMeta(){
+    var f = findFolder(currentFolderId);
+    if(!f) return;
+    metaEl.textContent = f.date + ' · ' + f.count + ' 张';
+  }
+
+  function renderGrid(){
+    var html = '';
+    currentPhotos.forEach(function(p, i){
+      html += '<div class="slot filled" data-idx="' + i + '"><img loading="lazy" src="' + p.dataUrl + '" alt="照片" /></div>';
+    });
+    html += '<div class="slot add-tile" id="add-tile"><span class="plus">＋</span></div>';
+    gridEl.innerHTML = html;
+
+    var filled = gridEl.querySelectorAll('.slot.filled');
+    filled.forEach(function(slot){
+      slot.addEventListener('click', function(){
+        openLightbox(parseInt(slot.getAttribute('data-idx'), 10));
+      });
+    });
+    document.getElementById('add-tile').addEventListener('click', function(){
+      fileInput.click();
+    });
+
+    if(!currentPhotos.length){
+      var hint = document.createElement('div');
+      hint.className = 'hint-text';
+      hint.textContent = '点击上面的 ＋ 从手机相册添加照片';
+      gridEl.appendChild(hint);
+    }
+  }
+
+  async function openFolder(id){
+    var f = findFolder(id);
+    if(!f) return;
+    currentFolderId = id;
+    nameInput.value = f.name;
+    metaEl.textContent = f.date + ' · ' + f.count + ' 张';
+    switchToFolder();
+    gridEl.innerHTML = '<div class="loading">加载中…</div>';
+    try{
+      currentPhotos = await getPhotosByFolder(id);
+    }catch(e){
+      currentPhotos = [];
+      showStorageWarning('读取照片失败：' + (e && e.message ? e.message : e));
+    }
+    if(currentPhotos.length !== f.count){
+      f.count = currentPhotos.length;
+      safeWrite(function(){ return putFolder(f); }).catch(function(){});
+    }
+    renderGrid();
+  }
+
+  // ---------- events: new folder ----------
+  function openNewFolderModal(){
+    newFolderInput.value = '';
+    modalNew.classList.remove('hidden');
+    setTimeout(function(){ newFolderInput.focus(); }, 50);
+  }
+  function closeNewFolderModal(){ modalNew.classList.add('hidden'); }
+  btnNewFolder.addEventListener('click', openNewFolderModal);
+  newFolderCancel.addEventListener('click', closeNewFolderModal);
+  modalNew.addEventListener('click', function(e){ if(e.target===modalNew) closeNewFolderModal(); });
+
+  newFolderConfirm.addEventListener('click', async function(){
+    var name = newFolderInput.value.trim();
+    var date = todayStr();
+    if(!name) name = '相册 ' + shortDate(date);
+    var id = 'f' + Date.now();
+    var entry = { id:id, name:name, date:date, count:0 };
+    try{
+      await safeWrite(function(){ return putFolder(entry); }, '创建文件夹失败');
+    }catch(e){ return; }
+    folders.unshift(entry);
+    closeNewFolderModal();
+    renderHome();
+    currentPhotos = [];
+    openFolder(id);
+  });
+  newFolderInput.addEventListener('keydown', function(e){
+    if(e.key === 'Enter') newFolderConfirm.click();
+  });
+
+  // ---------- events: folder detail ----------
+  btnBack.addEventListener('click', function(){
+    switchToHome();
+    renderHome();
+  });
+
+  async function saveName(){
+    var f = findFolder(currentFolderId);
+    if(!f) return;
+    var val = nameInput.value.trim();
+    if(!val){ nameInput.value = f.name; return; }
+    if(val === f.name) return;
+    var old = f.name;
+    f.name = val;
+    try{
+      await safeWrite(function(){ return putFolder(f); }, '保存名称失败');
+      showToast('已保存');
+    }catch(e){ f.name = old; nameInput.value = old; }
+  }
+  nameInput.addEventListener('blur', saveName);
+  nameInput.addEventListener('keydown', function(e){ if(e.key === 'Enter') nameInput.blur(); });
+
+  btnDeleteFolder.addEventListener('click', function(){
+    modalConfirm.classList.remove('hidden');
+  });
+  confirmCancel.addEventListener('click', function(){ modalConfirm.classList.add('hidden'); });
+  modalConfirm.addEventListener('click', function(e){ if(e.target===modalConfirm) modalConfirm.classList.add('hidden'); });
+  confirmDelete.addEventListener('click', async function(){
+    var id = currentFolderId;
+    try{
+      await safeWrite(function(){ return deleteFolderRecord(id); }, '删除失败');
+      await safeWrite(function(){ return deleteAllPhotosForFolder(id); }, '删除照片失败');
+    }catch(e){ modalConfirm.classList.add('hidden'); return; }
+    folders = folders.filter(function(f){ return f.id !== id; });
+    modalConfirm.classList.add('hidden');
+    switchToHome();
+    renderHome();
+    showToast('已删除');
+  });
+
+  // ---------- add photos (unlimited) ----------
+  fileInput.addEventListener('change', async function(e){
+    var files = Array.prototype.slice.call(e.target.files || []);
+    if(!files.length) return;
+    var f = findFolder(currentFolderId);
+    if(!f) return;
+    showToast('正在添加…');
+    var added = 0;
+    for(var i=0;i<files.length;i++){
+      try{
+        var dataUrl = await compressImage(files[i], 900, 0.6);
+        var newId = await safeWrite(function(){ return addPhotoRecord(currentFolderId, dataUrl); }, '照片保存失败');
+        currentPhotos.push({ id:newId, folderId:currentFolderId, dataUrl:dataUrl, createdAt:Date.now() });
+        added++;
+      }catch(err){ /* this one failed, continue with the rest */ }
+    }
+    f.count = currentPhotos.length;
+    try{ await safeWrite(function(){ return putFolder(f); }); }catch(e){}
+    renderGrid();
+    updateMeta();
+    showToast('已添加' + added + '张' + (added<files.length ? '，' + (files.length-added) + '张失败' : ''));
+    fileInput.value = '';
+  });
+
+  // ---------- lightbox ----------
+  function refreshLightbox(){
+    if(lightboxIndex < 0 || lightboxIndex >= currentPhotos.length){ closeLightboxFn(); return; }
+    lightboxImg.src = currentPhotos[lightboxIndex].dataUrl;
+    lbIndexEl.textContent = (lightboxIndex+1) + ' / ' + currentPhotos.length;
+    var multi = currentPhotos.length > 1;
+    lbPrev.style.display = multi ? 'flex' : 'none';
+    lbNext.style.display = multi ? 'flex' : 'none';
+  }
+  function openLightbox(idx){
+    lightboxIndex = idx;
+    lightbox.classList.remove('hidden');
+    refreshLightbox();
+  }
+  function closeLightboxFn(){
+    lightbox.classList.add('hidden');
+    lightboxImg.src = '';
+    lightboxIndex = -1;
+  }
+  lightboxClose.addEventListener('click', closeLightboxFn);
+  lightbox.addEventListener('click', function(e){ if(e.target===lightbox) closeLightboxFn(); });
+  lbPrev.addEventListener('click', function(){
+    lightboxIndex = (lightboxIndex - 1 + currentPhotos.length) % currentPhotos.length;
+    refreshLightbox();
+  });
+  lbNext.addEventListener('click', function(){
+    lightboxIndex = (lightboxIndex + 1) % currentPhotos.length;
+    refreshLightbox();
+  });
+  lightboxDelete.addEventListener('click', async function(){
+    if(lightboxIndex < 0) return;
+    var f = findFolder(currentFolderId);
+    var photo = currentPhotos[lightboxIndex];
+    try{
+      await safeWrite(function(){ return deletePhotoRecord(photo.id); }, '删除照片失败');
+    }catch(e){ return; }
+    currentPhotos.splice(lightboxIndex, 1);
+    if(f){ f.count = currentPhotos.length; safeWrite(function(){ return putFolder(f); }).catch(function(){}); }
+    renderGrid();
+    updateMeta();
+    showToast('已删除照片');
+    if(currentPhotos.length === 0){ closeLightboxFn(); }
+    else { lightboxIndex = Math.min(lightboxIndex, currentPhotos.length-1); refreshLightbox(); }
+  });
+
+  // ---------- init ----------
+  async function init(){
+    try{
+      db = await initDBWithTimeout();
+    }catch(e){
+      showStorageWarning('本地存储初始化失败：' + (e && e.message ? e.message : e));
+      viewHome.innerHTML = '<div class="empty-state"><span class="big">无法使用本地存储</span>请将此页面部署到网页后再使用</div>';
+      return;
+    }
+    try{
+      folders = await getAllFolders();
+      folders.sort(function(a,b){ return b.date.localeCompare(a.date) || (b.id > a.id ? 1 : -1); });
+    }catch(e){
+      folders = [];
+      showStorageWarning('读取相册列表失败：' + (e && e.message ? e.message : e));
+    }
+    renderHome();
+  }
+  init();
+
+})();
+</script>
+</body>
+</html>
